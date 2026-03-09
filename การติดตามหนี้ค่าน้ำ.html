@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบริหารจัดการค่าน้ำประปา</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (Sarabun) -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0d6efd;
+            --secondary-color: #6c757d;
+            --success-color: #198754;
+            --danger-color: #dc3545;
+            --bg-light: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: var(--bg-light);
+        }
+
+        .navbar-brand {
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .btn-custom {
+            border-radius: 10px;
+            padding: 8px 20px;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            border-radius: 20px;
+            padding: 5px 15px;
+            font-size: 0.85rem;
+        }
+
+        .nav-tabs .nav-link {
+            color: var(--secondary-color);
+            border: none;
+            padding: 1rem 1.5rem;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+            background: transparent;
+            font-weight: 600;
+        }
+
+        #loadingOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">กำลังโหลด...</span>
+    </div>
+</div>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="#"><i class="fas fa-faucet-drip me-2"></i> การติดตามหนี้ค้างชำระ</a>
+    </div>
+</nav>
+
+<div class="container">
+    <!-- Tab Navigation -->
+    <ul class="nav nav-tabs mb-4" id="mainTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" id="dashboard-tab" data-bs-toggle="tab" data-bs-target="#dashboard" type="button"><i class="fas fa-chart-line me-2"></i>แดชบอร์ด</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="form-tab" data-bs-toggle="tab" data-bs-target="#form" type="button"><i class="fas fa-file-invoice-dollar me-2"></i>บันทึกข้อมูล</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="list-tab" data-bs-toggle="tab" data-bs-target="#list" type="button"><i class="fas fa-list-ul me-2"></i>รายชื่อผู้ใช้น้ำ</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Dashboard Section -->
+        <div class="tab-pane fade show active" id="dashboard">
+            <div class="row">
+                <div class="col-md-6 col-lg-4">
+                    <div class="card stat-card bg-white border-start border-4 border-danger">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted">ยอดหนี้ค้างชำระรวม</h6>
+                            <h2 class="text-danger fw-bold" id="totalDebt">0.00 บาท</h2>
+                            <i class="fas fa-money-bill-wave text-danger opacity-25 mt-2" style="font-size: 2rem;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card stat-card bg-white border-start border-4 border-warning">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted">ผู้ที่ยังไม่ได้ชำระ</h6>
+                            <h2 class="text-warning fw-bold" id="unpaidCount">0 ราย</h2>
+                            <i class="fas fa-users-slash text-warning opacity-25 mt-2" style="font-size: 2rem;"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <div class="card stat-card bg-white border-start border-4 border-success">
+                        <div class="card-body text-center">
+                            <h6 class="text-muted">ชำระแล้ว (เดือนนี้)</h6>
+                            <h2 class="text-success fw-bold" id="paidCount">0 ราย</h2>
+                            <i class="fas fa-check-circle text-success opacity-25 mt-2" style="font-size: 2rem;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Section -->
+        <div class="tab-pane fade" id="form">
+            <div class="card p-4">
+                <h5 class="mb-4"><i class="fas fa-edit me-2"></i>แบบฟอร์มบันทึกการใช้น้ำ</h5>
+                <form id="waterForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">รหัสผู้ใช้น้ำ</label>
+                            <input type="text" id="member_id" class="form-control" placeholder="เช่น M001" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">ชื่อ-นามสกุล</label>
+                            <input type="text" id="fullname" class="form-control" placeholder="ระบุชื่อจริง-นามสกุล" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">เลขมาตรครั้งก่อน</label>
+                            <input type="number" id="previous_reading" class="form-control" value="0" step="0.01" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">เลขมาตรครั้งนี้</label>
+                            <input type="number" id="current_reading" class="form-control" value="0" step="0.01" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">จำนวนหน่วยที่ใช้</label>
+                            <input type="number" id="units_used" class="form-control bg-light" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">จำนวนเงินรวม (หน่วยละ 10.-)</label>
+                            <div class="input-group">
+                                <input type="number" id="total_amount" class="form-control bg-light" readonly>
+                                <span class="input-group-text">บาท</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">วันครบกำหนดชำระ</label>
+                            <input type="date" id="due_date" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-end">
+                        <button type="reset" class="btn btn-secondary btn-custom me-2">ล้างข้อมูล</button>
+                        <button type="submit" class="btn btn-primary btn-custom">บันทึกข้อมูลลงระบบ</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- List Section -->
+        <div class="tab-pane fade" id="list">
+            <div class="card p-4">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <h5 class="mb-0">รายการผู้ค้างชำระและประวัติ</h5>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
+                            <input type="text" id="searchInput" class="form-control border-start-0" placeholder="ค้นหาด้วยรหัส หรือ ชื่อ...">
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>รหัส</th>
+                                <th>ชื่อ-นามสกุล</th>
+                                <th>หน่วยที่ใช้</th>
+                                <th>จำนวนเงิน</th>
+                                <th>กำหนดชำระ</th>
+                                <th>สถานะ</th>
+                                <th>จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody">
+                            <!-- Data will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap 5 JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // --- Mock Database (In real usage, this interacts with Google Sheets via Code.gs) ---
+    let waterData = [];
+
+    // --- Price Rate ---
+    const RATE_PER_UNIT = 10;
+
+    // --- DOM Elements ---
+    const form = document.getElementById('waterForm');
+    const prevInp = document.getElementById('previous_reading');
+    const currInp = document.getElementById('current_reading');
+    const unitsInp = document.getElementById('units_used');
+    const amountInp = document.getElementById('total_amount');
+    const tableBody = document.getElementById('dataTableBody');
+    const searchInput = document.getElementById('searchInput');
+
+    // --- Automatic Calculation ---
+    function calculateWater() {
+        const prev = parseFloat(prevInp.value) || 0;
+        const curr = parseFloat(currInp.value) || 0;
+        const units = Math.max(0, curr - prev);
+        const amount = units * RATE_PER_UNIT;
+        
+        unitsInp.value = units.toFixed(2);
+        amountInp.value = amount.toFixed(2);
+    }
+
+    prevInp.addEventListener('input', calculateWater);
+    currInp.addEventListener('input', calculateWater);
+
+    // --- App Logic ---
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        showLoading(true);
+
+        const newRecord = {
+            member_id: document.getElementById('member_id').value,
+            fullname: document.getElementById('fullname').value,
+            previous_reading: prevInp.value,
+            current_reading: currInp.value,
+            units_used: unitsInp.value,
+            total_amount: amountInp.value,
+            due_date: document.getElementById('due_date').value,
+            payment_status: 'ค้างชำระ',
+            last_update: new Date().toLocaleString('th-TH')
+        };
+
+        // In Real App: google.script.run.withSuccessHandler(...).saveData(newRecord);
+        setTimeout(() => {
+            waterData.push(newRecord);
+            renderApp();
+            form.reset();
+            showLoading(false);
+            // Switch to list tab
+            document.getElementById('list-tab').click();
+        }, 800);
+    });
+
+    function updateStatus(memberId) {
+        showLoading(true);
+        setTimeout(() => {
+            const record = waterData.find(d => d.member_id === memberId);
+            if (record) {
+                record.payment_status = 'ชำระแล้ว';
+                record.last_update = new Date().toLocaleString('th-TH');
+            }
+            renderApp();
+            showLoading(false);
+        }, 500);
+    }
+
+    function renderApp() {
+        renderTable();
+        renderDashboard();
+    }
+
+    function renderTable() {
+        const searchTerm = searchInput.value.toLowerCase();
+        tableBody.innerHTML = '';
+
+        const filtered = waterData.filter(d => 
+            d.member_id.toLowerCase().includes(searchTerm) || 
+            d.fullname.toLowerCase().includes(searchTerm)
+        );
+
+        if (filtered.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">ไม่พบข้อมูลผู้ใช้น้ำ</td></tr>`;
+            return;
+        }
+
+        filtered.forEach(item => {
+            const isUnpaid = item.payment_status === 'ค้างชำระ';
+            const statusClass = isUnpaid ? 'bg-danger text-white' : 'bg-success text-white';
+            
+            tableBody.innerHTML += `
+                <tr>
+                    <td><strong>${item.member_id}</strong></td>
+                    <td>${item.fullname}</td>
+                    <td>${item.units_used}</td>
+                    <td>${parseFloat(item.total_amount).toLocaleString()}</td>
+                    <td>${item.due_date}</td>
+                    <td><span class="badge status-badge ${statusClass}">${item.payment_status}</span></td>
+                    <td>
+                        ${isUnpaid ? 
+                            `<button class="btn btn-sm btn-success btn-custom" onclick="updateStatus('${item.member_id}')">
+                                <i class="fas fa-check me-1"></i> จ่ายเงิน
+                            </button>` : 
+                            `<span class="text-muted"><i class="fas fa-check-double text-success"></i> เรียบร้อย</span>`
+                        }
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    function renderDashboard() {
+        const totalDebt = waterData
+            .filter(d => d.payment_status === 'ค้างชำระ')
+            .reduce((sum, d) => sum + parseFloat(d.total_amount), 0);
+        
+        const unpaidCount = waterData.filter(d => d.payment_status === 'ค้างชำระ').length;
+        const paidCount = waterData.filter(d => d.payment_status === 'ชำระแล้ว').length;
+
+        document.getElementById('totalDebt').innerText = totalDebt.toLocaleString(undefined, {minimumFractionDigits: 2}) + ' บาท';
+        document.getElementById('unpaidCount').innerText = unpaidCount + ' ราย';
+        document.getElementById('paidCount').innerText = paidCount + ' ราย';
+    }
+
+    searchInput.addEventListener('input', renderTable);
+
+    function showLoading(show) {
+        document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+    }
+
+    // Initialize with mock data
+    window.onload = () => {
+        waterData = [
+            { member_id: 'M001', fullname: 'สมชาย รักดี', previous_reading: 100, current_reading: 125, units_used: 25, total_amount: 250, due_date: '2023-10-30', payment_status: 'ค้างชำระ', last_update: '20/10/2023 09:00' },
+            { member_id: 'M002', fullname: 'ใจดี มีสุข', previous_reading: 50, current_reading: 65, units_used: 15, total_amount: 150, due_date: '2023-10-30', payment_status: 'ชำระแล้ว', last_update: '20/10/2023 10:30' }
+        ];
+        renderApp();
+    };
+</script>
+
+</body>
+</html>
